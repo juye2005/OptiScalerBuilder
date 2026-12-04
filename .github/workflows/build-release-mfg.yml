@@ -294,6 +294,54 @@ jobs:
         Write-Host "Extracting libxess_fg.zip" "$libxess_fg_version"
         Expand-Archive -Path "${{ github.workspace }}\libxess_fg.zip" -DestinationPath "${{ github.workspace }}\x64\Release\a\OptiScaler" -Force
 
+    - name: Download fsr-cyboman-rx7000
+      id: cyboman
+      shell: powershell
+      run: |
+        $release = Invoke-RestMethod "https://api.github.com/repos/zgauthier2000/fsr4-shader-performance-overrides/releases/latest"
+        "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+        Write-Host "fsr-cyboman version output set: $($release.tag_name)"
+        $asset = $release.assets | Where-Object { $_.name -match '(?i)rx7000' -and $_.name -match '(?i)\.7z$' } | Select-Object -First 1
+
+
+        if (-not $asset) {
+          throw "No rx7000 7z was found in the latest release."
+        }
+        
+        $out = "${{ github.workspace }}\$($asset.name)"
+
+        Write-Host "Downloading $($asset.name)"
+        Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+        Write-Host "Extracting $($asset.name)"
+        
+        $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+
+        & $sevenZip x $archive "exact/*" "-o${{ github.workspace }}" -y
+        if ($LASTEXITCODE -ne 0) {
+          throw "7-Zip extraction failed!"
+        }
+        
+        $exactDir = Get-ChildItem `
+          -Path "${{ github.workspace }}" `
+          -Directory `
+          -Filter "exact" `
+          -Recurse |
+          Select-Object -First 1
+        
+        if ($null -eq "${{ github.workspace }}") {
+          throw "Cannot find exact directory in archive!"
+        }
+        
+        Copy-Item `
+          -Path "$($exactDir.FullName)\*" `
+          -Destination "${{ github.workspace }}\x64\Release\a\OptiScaler" `
+          -Recurse `
+          -Force
+
+          Write-Host "Extraction completed!"
+          Write-Host "Target: ${{ github.workspace }}\x64\Release\a\OptiScaler"
 
     - name: Download Latest MFGUnlocker
       id: mfgunlocker
@@ -367,6 +415,7 @@ jobs:
           | dlssg_to_fsr3 | ${{ steps.dlssg_to_fsr3.outputs.version }} |
           | MFGUnlocker by dashdogy | ${{ steps.mfgunlocker.outputs.version }} |
           | libxess_fg | ${{ steps.libxess_fg.outputs.version }} |
+          | fsr4-shader-performance-overrides| ${{ steps.cyboman.outputs.version }} |
 
           Build Package:
           `${{ steps.get_version.outputs.filename }}.7z`
