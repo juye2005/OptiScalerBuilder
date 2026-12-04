@@ -318,7 +318,7 @@ jobs:
         
         $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
 
-        & $sevenZip x $archive "exact/*" "-o${{ github.workspace }}" -y
+        & $sevenZip x $out "exact/*" "-o${{ github.workspace }}" -y
         if ($LASTEXITCODE -ne 0) {
           throw "7-Zip extraction failed!"
         }
@@ -415,7 +415,7 @@ jobs:
           | dlssg_to_fsr3 | ${{ steps.dlssg_to_fsr3.outputs.version }} |
           | MFGUnlocker by dashdogy | ${{ steps.mfgunlocker.outputs.version }} |
           | libxess_fg | ${{ steps.libxess_fg.outputs.version }} |
-          | fsr4-shader-performance-overrides| ${{ steps.cyboman.outputs.version }} |
+          | fsr-cyboman for rx7000 by zgauthier2000| ${{ steps.cyboman.outputs.version }} |
 
           Build Package:
           `${{ steps.get_version.outputs.filename }}.7z`
