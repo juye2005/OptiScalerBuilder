@@ -112,7 +112,8 @@ jobs:
       shell: powershell
       run: |
         @(
-          "${{ github.workspace }}\x64\Release\a\OptiScaler\plugins"
+          "${{ github.workspace }}\x64\Release\a\OptiScaler\plugins",
+          "${{ github.workspace }}\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
         ) | ForEach-Object {
           if (Test-Path $_) {
             Write-Host "Folder already exists: $($_)"
@@ -262,21 +263,69 @@ jobs:
 
         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
       
+      - name: Download and Bundle dlssg-to-fsr3 DLL
+        id: fetch_dlssg
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/optiscaler/dlssg-to-fsr3/releases/latest"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "dlssg-to-fsr3 version output set: $($release.tag_name)"
+          $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
 
-    - name:  Download Latest dlssg_to_fsr3
-      id: dlssg_to_fsr3
+          $downloadDir = Join-Path $env:GITHUB_WORKSPACE "dlssg-to-fsr3-download"
+          New-Item -ItemType Directory -Path $downloadDir -Force | Out-Null
+
+          Write-Output "Downloading latest release zip from optiscaler/dlssg-to-fsr3"
+          gh release download --repo optiscaler/dlssg-to-fsr3 --pattern "*.zip" --dir $downloadDir --clobber
+          if ($LASTEXITCODE -ne 0) { Write-Error "gh release download failed"; exit 1 }
+
+          $zipFile = Get-ChildItem -Path $downloadDir -Filter "*.zip" | Select-Object -First 1
+          if (-not $zipFile) {
+              Write-Error "No zip asset found in the latest optiscaler/dlssg-to-fsr3 release."
+              exit 1
+          }
+          Write-Output "Downloaded: $($zipFile.Name)"
+
+          $extractPath = Join-Path $env:GITHUB_WORKSPACE "dlssg-to-fsr3-extracted"
+          Expand-Archive -Path $zipFile.FullName -DestinationPath $extractPath -Force
+
+          $dllName = "dlssg_to_fsr3_amd_is_better.dll"
+          $dllFile = Get-ChildItem -Path $extractPath -Filter $dllName -Recurse | Select-Object -First 1
+          if (-not $dllFile) {
+              Write-Error "$dllName was not found inside $($zipFile.Name)"
+              exit 1
+          }
+
+          # Same subfolder as the upscaler DLLs
+          $destDir = Join-Path $env:GITHUB_WORKSPACE "x64\ReleaseDebug\a\OptiScaler"
+          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
+          Copy-Item -Path $dllFile.FullName -Destination (Join-Path $destDir $dllName) -Force
+          Write-Output "Copied $dllName to $destDir"
+
+    - name:  Download dlssg-to-xefg
+      id: dlssg-to-xefg
       shell: powershell
       run: |
-        $dlssg_to_fsr3_version = "v0.130"
-        "version=$dlssg_to_fsr3_version" >> $env:GITHUB_OUTPUT
-        Write-Host "dlssg_to_fsr3 version output set: $dlssg_to_fsr3_version"
+        $release = Invoke-RestMethod "https://api.github.com/repos/FakeMichau/dlssg-to-xefg/releases/latest"
+        "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+        Write-Host "dlssg-to-xefg version output set: $($release.tag_name)"
+        $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
 
-        Write-Host "Downloading dlssg_to_fsr3" "$dlssg_to_fsr3_version"
-        Invoke-WebRequest -Uri "https://raw.githubusercontent.com/bygalacos/OptiScalerBuilder/master/dlssg_to_fsr3/dlssg_to_fsr3_amd_is_better.zip" -OutFile "${{ github.workspace }}\dlssg_to_fsr3_amd_is_better.zip"
-        Write-Host "Size: $([math]::Round((Get-Item "${{ github.workspace }}\dlssg_to_fsr3_amd_is_better.zip").Length / 1MB, 2)) MB"
+        if (-not $asset) {
+          throw "No dlssg-to-xefg ZIP was found in the latest release."
+        }
+        
+        $out = "${{ github.workspace }}\$($asset.name)"
 
-        Write-Host "Extracting dlssg_to_fsr3" "$dlssg_to_fsr3_version"
-        Expand-Archive -Path "${{ github.workspace }}\dlssg_to_fsr3_amd_is_better.zip" -DestinationPath "${{ github.workspace }}\x64\Release\a\OptiScaler" -Force
+        Write-Host "Downloading $($asset.name)"
+        Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+        Write-Host "Extracting $($asset.name)"
+        $destDir="${{ github.workspace }}\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
+        Expand-Archive -Path $out -DestinationPath $destDir -Force
+        $targetFile = "$destDir\LICENSE"
+        Remove-Item -Path $targetFile -Force -ErrorAction SilentlyContinue
 
 
     - name:  Download libxess_fg
@@ -343,47 +392,47 @@ jobs:
           Write-Host "Extraction completed!"
           Write-Host "Target: ${{ github.workspace }}\x64\Release\a\OptiScaler"
 
-    - name: Download Latest MFGUnlocker
-      id: mfgunlocker
-      shell: powershell
-      run: |
-        $release = Invoke-RestMethod "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/latest"
-        "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
-        Write-Host "MFGUnlocker version output set: $($release.tag_name)"
-        $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
-        $pluginPath = "${{ github.workspace }}\x64\Release\a\OptiScaler\plugins"
-
-        if (-not $asset) {
-          throw "No MFGUnlocker ZIP was found in the latest release."
-        }
-        
-        $out = "${{ github.workspace }}\MFGUnlocker.zip"
-
-        Write-Host "Downloading $($asset.name)"
-        Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
-
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
-        Write-Host "Extracting $($asset.name)"
-        Expand-Archive -Path $out -DestinationPath $pluginPath -Force
-
-        $dllFiles = @(
-          Get-ChildItem -Path $pluginPath -Filter "*.dll" -File -Recurse
-        )
-
-        if ($dllFiles.Count -eq 0) {
-          throw "No DLL files were found in the downloaded ZIP asset(s)."
-        }
-
-        foreach ($file in $dllFiles) {
-          $newName = [System.IO.Path]::GetFileName(
-            [System.IO.Path]::ChangeExtension($file.FullName, ".asi")
-          )
-
-          Write-Host "Renaming: $($file.FullName) -> $newName"
-          Rename-Item -LiteralPath $file.FullName -NewName $newName -Force
-        }
-
-        Write-Host "MFGUnlocker download, extraction, and DLL-to-ASI renaming completed."
+   #- name: Download Latest MFGUnlocker
+   #  id: mfgunlocker
+   #  shell: powershell
+   #  run: |
+    #   $release = Invoke-RestMethod "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/latest"
+    #   "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+    #   Write-Host "MFGUnlocker version output set: $($release.tag_name)"
+    #   $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
+    #   $pluginPath = "${{ github.workspace }}\x64\Release\a\OptiScaler\plugins"
+    #
+    #   if (-not $asset) {
+    #     throw "No MFGUnlocker ZIP was found in the latest release."
+    #   }
+    #   
+    #   $out = "${{ github.workspace }}\MFGUnlocker.zip"
+    #
+    #   Write-Host "Downloading $($asset.name)"
+    #   Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+    #
+    #   Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+    #   Write-Host "Extracting $($asset.name)"
+    #   Expand-Archive -Path $out -DestinationPath $pluginPath -Force
+    #
+    #   $dllFiles = @(
+    #     Get-ChildItem -Path $pluginPath -Filter "*.dll" -File -Recurse
+    #   )
+    #
+    #   if ($dllFiles.Count -eq 0) {
+    #     throw "No DLL files were found in the downloaded ZIP asset(s)."
+    #   }
+    #
+    #   foreach ($file in $dllFiles) {
+    #     $newName = [System.IO.Path]::GetFileName(
+    #       [System.IO.Path]::ChangeExtension($file.FullName, ".asi")
+    #     )
+    #
+    #     Write-Host "Renaming: $($file.FullName) -> $newName"
+    #     Rename-Item -LiteralPath $file.FullName -NewName $newName -Force
+    #   }
+    #
+    #   Write-Host "MFGUnlocker download, extraction, and DLL-to-ASI renaming completed."
 
     - name: Compress the artifact
       run: |
@@ -412,8 +461,9 @@ jobs:
           |-----------|---------|
           | OptiScaler | ${{ steps.get_version.outputs.version }} - SHA: ${{ steps.get_version.outputs.sha }} |
           | OptiPatcher | ${{ steps.optipatcher.outputs.version }} - SHA: ${{ steps.optipatcher.outputs.sha }} |
-          | dlssg_to_fsr3 | ${{ steps.dlssg_to_fsr3.outputs.version }} |
-          | MFGUnlocker by dashdogy | ${{ steps.mfgunlocker.outputs.version }} |
+          | dlssg_to_fsr3 | ${{ steps.fetch_dlssg.outputs.version }} |
+          #| MFGUnlocker by dashdogy | ${{ steps.mfgunlocker.outputs.version }} |
+          | dlssg-to-xefg by FakeMichau | ${{ steps.dlssg-to-xefg.outputs.version }} |
           | libxess_fg | ${{ steps.libxess_fg.outputs.version }} |
           | fsr-cyboman for rx7000 by zgauthier2000| ${{ steps.cyboman.outputs.version }} |
 
