@@ -296,10 +296,8 @@ jobs:
             exit 1
         }
 
-        # Same subfolder as the upscaler DLLs
-        $destDir = Join-Path $env:GITHUB_WORKSPACE "x64\ReleaseDebug\a\OptiScaler"
-        New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-        Copy-Item -Path $dllFile.FullName -Destination (Join-Path $destDir $dllName) -Force
+        $destDir = "${{ github.workspace }}\x64\Release\a\OptiScaler"
+        Copy-Item -Path $dllFile.FullName -Destination $destDir -Force
         Write-Output "Copied $dllName to $destDir"
 
     - name:  Download dlssg-to-xefg
@@ -462,7 +460,6 @@ jobs:
           | OptiScaler | ${{ steps.get_version.outputs.version }} - SHA: ${{ steps.get_version.outputs.sha }} |
           | OptiPatcher | ${{ steps.optipatcher.outputs.version }} - SHA: ${{ steps.optipatcher.outputs.sha }} |
           | dlssg_to_fsr3 | ${{ steps.fetch_dlssg.outputs.version }} |
-          #| MFGUnlocker by dashdogy | ${{ steps.mfgunlocker.outputs.version }} |
           | dlssg-to-xefg by FakeMichau | ${{ steps.dlssg-to-xefg.outputs.version }} |
           | libxess_fg | ${{ steps.libxess_fg.outputs.version }} |
           | fsr-cyboman for rx7000 by zgauthier2000| ${{ steps.cyboman.outputs.version }} |
