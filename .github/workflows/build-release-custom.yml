@@ -1,0 +1,359 @@
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+
+name: Run OptiScalerBuilder - Release - Custom
+
+# Manual trigger only
+on:
+  workflow_dispatch:
+
+# Workflow-level environment variables shared by all jobs
+env:
+  # Path to the solution file, relative to the root of the project.
+  SOLUTION_FILE_PATH: .
+  # Configuration type to build.
+  # You can convert this to a build matrix if you need coverage of multiple configuration types.
+  # https://docs.github.com/actions/learn-github-actions/managing-complex-workflows#using-a-build-matrix
+  BUILD_CONFIGURATION: Release
+
+# Publishing a GitHub Release requires write access to repository contents
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    # Deployment environment (carries its own secrets / protection rules)
+    environment: Build
+
+    steps:
+      # Clone the OptiScaler source code (with submodules) into the workspace root
+      - name: Checkout OptiScaler
+        uses: actions/checkout@v6
+        with:
+          repository: optiscaler/OptiScaler
+          path: .
+          submodules: recursive
+
+      # Parse version components from resource.h and build the artifact filename
+      - name: OptiScaler - Extract Version
+        id: get_version
+        shell: powershell
+        run: |
+          # Ensure the file exists before proceeding
+          $resourceFile = ".\OptiScaler\resource.h"
+          if (-Not (Test-Path $resourceFile)) {
+            Write-Error "File not found: $resourceFile"
+            exit 1
+          }
+
+          # Helper function to extract the first matching line for a version component
+          function Get-Version-Component {
+            param (
+              [string]$pattern,
+              [string]$replacement
+            )
+            # Use Select-String and take only the first match
+            $line = Get-Content $resourceFile | Select-String -Pattern $pattern | Select-Object -First 1
+            if ($line) {
+              return ($line.Line -replace $replacement).Trim()
+            }
+            else {
+              Write-Error "Pattern not found: $pattern"
+              exit 1
+            }
+          }
+
+          # Extract version components (only the first match for each pattern)
+          $majorVersion = Get-Version-Component 'VER_MAJOR_VERSION' '#define VER_MAJOR_VERSION\s+'
+          $minorVersion = Get-Version-Component 'VER_MINOR_VERSION' '#define VER_MINOR_VERSION\s+'
+          $hotfixVersion = Get-Version-Component 'VER_HOTFIX_VERSION' '#define VER_HOTFIX_VERSION\s+'
+          $buildVersion = Get-Version-Component 'VER_BUILD_NUMBER' '#define VER_BUILD_NUMBER\s+'
+
+          # Merge into a single version string
+          $version = "v$majorVersion.$minorVersion.$hotfixVersion-pre$buildVersion"
+
+          # Current date and short commit SHA of the checked-out OptiScaler source
+          $date = Get-Date -Format "yyyyMMdd"
+          $sha = git rev-parse --short=8 HEAD
+
+          # Construct the output filename with version and timestamp
+          $outputFileName = "OptiScaler_${version}_${date}_${sha}"
+
+          Write-Output "Generated Filename: $outputFileName"
+          Write-Output "OptiScaler SHA: $sha"
+
+          # Write outputs to GITHUB_OUTPUT for use in later steps
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "filename=$outputFileName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      # Echo step outputs for easier log debugging
+      - name: OptiScaler - Debug Outputs
+        run: |
+          echo "Version: ${{ steps.get_version.outputs.version }}"
+          echo "Filename: ${{ steps.get_version.outputs.filename }}"
+
+      # Add MSBuild to the runner PATH
+      - name: OptiScaler - Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      # Build the solution in the configured build configuration
+      - name: OptiScaler - Build
+        # Add additional options to the MSBuild command line here (like platform or verbosity level).
+        # See https://docs.microsoft.com/visualstudio/msbuild/msbuild-command-line-reference
+        run: msbuild /m /p:Configuration=${{ env.BUILD_CONFIGURATION }} ${{ env.SOLUTION_FILE_PATH }} /verbosity:minimal
+
+      # Create extra plugin folders and strip files that must not ship with the custom package
+      - name: OptiScaler - Customize
+        shell: powershell
+        run: |
+          # Ensure required output folders exist
+          @(
+            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins",
+            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
+          ) | ForEach-Object {
+            if (Test-Path $_) {
+              Write-Host "Folder already exists: $_"
+            }
+            else {
+              Write-Host "Creating folder: $_"
+            }
+
+            New-Item -ItemType Directory -Path $_ -Force | Out-Null
+          }
+
+          # Remove files that must not ship with the custom package
+          @(
+            "$env:GITHUB_WORKSPACE\x64\Release\a\Licenses",
+            "$env:GITHUB_WORKSPACE\x64\Release\a\!! EXTRACT ALL FILES TO GAME FOLDER !!",
+            "$env:GITHUB_WORKSPACE\x64\Release\a\setup_linux.sh",
+            "$env:GITHUB_WORKSPACE\x64\Release\a\setup_windows.bat"
+          ) | ForEach-Object {
+            if (Test-Path $_) {
+              Write-Host "Removing $_"
+              Remove-Item $_ -Recurse -Force
+            }
+            else {
+              Write-Host "Not found $_"
+            }
+          }
+
+      # Download the OptiPatcher .asi plugin from the "rolling" release
+      # and extract its build commit SHA from the release notes
+      - name: Download Latest OptiPatcher
+        id: optipatcher
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/optiscaler/OptiPatcher/releases/tags/rolling"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "OptiPatcher version output set: $($release.tag_name)"
+
+          $asset = $release.assets | Where-Object { $_.name -match "\.asi$" } | Select-Object -First 1
+
+          # Parse the build commit SHA out of the release body
+          $match = [regex]::Match($release.body, 'Build commit:\*\*\s*([0-9a-f]{7})')
+          if (-not $match.Success) {
+            Write-Host "Release Notes:"
+            Write-Host $release.body
+            throw "Failed to find Build commit SHA"
+          }
+
+          $sha = $match.Groups[1].Value
+          "sha=$sha" >> $env:GITHUB_OUTPUT
+          Write-Host "Build commit: $sha"
+
+          if (-not $asset) {
+            throw "No OptiPatcher.asi asset found in rolling release."
+          }
+
+          # Download the .asi asset directly into the plugins folder
+          $out = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins\OptiPatcher.asi"
+
+          Write-Host "Downloading $($asset.name)"
+          Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+
+      # Download the latest dlssg-to-fsr3 release zip and bundle its DLL into the package
+      - name: Download and Bundle dlssg-to-fsr3 DLL
+        id: fetch_dlssg
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/optiscaler/dlssg-to-fsr3/releases/latest"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "dlssg-to-fsr3 version output set: $($release.tag_name)"
+          $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
+
+          # Download the release zip with the GitHub CLI
+          $downloadDir = Join-Path $env:GITHUB_WORKSPACE "dlssg-to-fsr3-download"
+          New-Item -ItemType Directory -Path $downloadDir -Force | Out-Null
+
+          Write-Output "Downloading latest release zip from optiscaler/dlssg-to-fsr3"
+          gh release download --repo optiscaler/dlssg-to-fsr3 --pattern "*.zip" --dir $downloadDir --clobber
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "gh release download failed"
+            exit 1
+          }
+
+          # Locate the downloaded zip
+          $zipFile = Get-ChildItem -Path $downloadDir -Filter "*.zip" | Select-Object -First 1
+          if (-not $zipFile) {
+            Write-Error "No zip asset found in the latest optiscaler/dlssg-to-fsr3 release."
+            exit 1
+          }
+          Write-Output "Downloaded: $($zipFile.Name)"
+
+          # Extract and locate the target DLL
+          $extractPath = Join-Path $env:GITHUB_WORKSPACE "dlssg-to-fsr3-extracted"
+          Expand-Archive -Path $zipFile.FullName -DestinationPath $extractPath -Force
+
+          $dllName = "dlssg_to_fsr3_amd_is_better.dll"
+          $dllFile = Get-ChildItem -Path $extractPath -Filter $dllName -Recurse | Select-Object -First 1
+          if (-not $dllFile) {
+            Write-Error "$dllName was not found inside $($zipFile.Name)"
+            exit 1
+          }
+
+          # Copy the DLL into the package
+          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler"
+          Copy-Item -Path $dllFile.FullName -Destination $destDir -Force
+          Write-Output "Copied $dllName to $destDir"
+
+      # Download the latest dlssg-to-xefg release and extract it into custom\XeFG\dlssg
+      - name: Download dlssg-to-xefg
+        id: dlssg-to-xefg
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/FakeMichau/dlssg-to-xefg/releases/latest"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "dlssg-to-xefg version output set: $($release.tag_name)"
+
+          $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
+          if (-not $asset) {
+            throw "No dlssg-to-xefg ZIP was found in the latest release."
+          }
+
+          $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
+
+          Write-Host "Downloading $($asset.name)"
+          Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+          Write-Host "Extracting $($asset.name)"
+
+          # Extract the zip into the XeFG custom folder
+          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
+          Expand-Archive -Path $out -DestinationPath $destDir -Force
+
+          # The bundled LICENSE is not needed in the package
+          Remove-Item -Path "$destDir\LICENSE" -Force -ErrorAction SilentlyContinue
+
+      # Download a pinned libxess_fg build and extract it into the package
+      - name: Download libxess_fg
+        id: libxess_fg
+        shell: powershell
+        run: |
+          # Pinned libxess_fg version
+          $libxessFgVersion = "1.3.4.95"
+          "version=$libxessFgVersion" >> $env:GITHUB_OUTPUT
+          Write-Host "libxess_fg version output set: $libxessFgVersion"
+
+          $zipPath = "$env:GITHUB_WORKSPACE\libxess_fg.zip"
+          Write-Host "Downloading libxess_fg $libxessFgVersion"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/juye2005/OptiScalerBuilder/master/libxess_fg/libxess_fg.zip" -OutFile $zipPath
+          Write-Host "Size: $([math]::Round((Get-Item $zipPath).Length / 1MB, 2)) MB"
+
+          Write-Host "Extracting libxess_fg.zip $libxessFgVersion"
+          Expand-Archive -Path $zipPath -DestinationPath "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler" -Force
+
+      # Download the latest fsr4-shader-performance-overrides (rx7000 variant)
+      # and merge its "exact" folder contents into the package
+      - name: Download fsr-cyboman-rx7000
+        id: cyboman
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/zgauthier2000/fsr4-shader-performance-overrides/releases/latest"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "fsr-cyboman version output set: $($release.tag_name)"
+
+          # Match the rx7000 7z asset (case-insensitive)
+          $asset = $release.assets | Where-Object { $_.name -match '(?i)rx7000' -and $_.name -match '(?i)\.7z$' } | Select-Object -First 1
+          if (-not $asset) {
+            throw "No rx7000 7z was found in the latest release."
+          }
+
+          $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
+
+          Write-Host "Downloading $($asset.name)"
+          Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+          Write-Host "Extracting $($asset.name)"
+
+          # Extract only the "exact" subtree from the 7z archive
+          $sevenZip = "$env:ProgramFiles\7-Zip\7z.exe"
+          & $sevenZip x $out "exact/*" "-o$env:GITHUB_WORKSPACE" -y
+          if ($LASTEXITCODE -ne 0) {
+            throw "7-Zip extraction failed!"
+          }
+
+          # Locate the extracted "exact" directory
+          $exactDir = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Directory -Filter "exact" -Recurse |
+            Select-Object -First 1
+          if ($null -eq $exactDir) {
+            throw "Cannot find exact directory in archive!"
+          }
+
+          # Merge its contents into the package
+          Copy-Item -Path "$($exactDir.FullName)\*" -Destination "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler" -Recurse -Force
+
+          Write-Host "Extraction completed!"
+          Write-Host "Target: $env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler"
+
+      # Pack the customized build output into a .7z archive
+      - name: Compress the artifact
+        shell: pwsh
+        run: |
+          $zipName = "${{ steps.get_version.outputs.filename }}.7z"
+          7z a -r "$env:GITHUB_WORKSPACE\$zipName" "$env:GITHUB_WORKSPACE\x64\Release\a\*"
+
+      # Upload the .7z archive as a workflow artifact (stored without re-compression)
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: ${{ steps.get_version.outputs.filename }}
+          path: ${{ github.workspace }}\${{ steps.get_version.outputs.filename }}.7z
+          archive: false
+          compression-level: 0
+          if-no-files-found: error
+
+      # Create a GitHub Release with a build info table and attach the .7z archive
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.get_version.outputs.filename }}
+          name: ${{ steps.get_version.outputs.filename }}
+          body: |
+            ## Current Build Info
+
+            | Component | Version |
+            |-----------|---------|
+            | OptiScaler | ${{ steps.get_version.outputs.version }} - SHA: ${{ steps.get_version.outputs.sha }} |
+            | OptiPatcher | ${{ steps.optipatcher.outputs.version }} - SHA: ${{ steps.optipatcher.outputs.sha }} |
+            | dlssg_to_fsr3 | ${{ steps.fetch_dlssg.outputs.version }} |
+            | dlssg-to-xefg by FakeMichau | ${{ steps.dlssg-to-xefg.outputs.version }} |
+            | libxess_fg | ${{ steps.libxess_fg.outputs.version }} |
+            | fsr-cyboman for rx7000 by zgauthier2000 | ${{ steps.cyboman.outputs.version }} |
+
+            Build Package:
+            `${{ steps.get_version.outputs.filename }}.7z`
+          files: |
+            ${{ github.workspace }}\${{ steps.get_version.outputs.filename }}.7z
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
