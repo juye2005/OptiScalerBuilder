@@ -222,7 +222,7 @@ jobs:
           Copy-Item -Path $dllFile.FullName -Destination $destDir -Force
           Write-Output "Copied $dllName to $destDir"
 
-      # Download the latest dlssg-to-xefg release and extract it into custom\XeFG\dlssg
+      # Download the latest dlssg-to-xefg release and extract it into optiscaler
       - name: Download dlssg-to-xefg
         id: dlssg-to-xefg
         shell: powershell
@@ -244,12 +244,13 @@ jobs:
           Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
           Write-Host "Extracting $($asset.name)"
 
-          # Extract the zip into the XeFG custom folder
-          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
+          # Extract the zip into the optiscaler folder
+          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler"
+          $insidedestDir ="$destDir\custom\dlssg-to-xefg"
           Expand-Archive -Path $out -DestinationPath $destDir -Force
 
           # The bundled LICENSE is not needed in the package
-          Remove-Item -Path "$destDir\LICENSE" -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path "$insidedestDir\LICENSE" -Force -ErrorAction SilentlyContinue
 
       # Download a pinned libxess_fg build and extract it into the package
       - name: Download libxess_fg
