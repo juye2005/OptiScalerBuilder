@@ -112,8 +112,7 @@ jobs:
         run: |
           # Ensure required output folders exist
           @(
-            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins",
-            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\XeFG\dlssg"
+            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins"
           ) | ForEach-Object {
             if (Test-Path $_) {
               Write-Host "Folder already exists: $_"
