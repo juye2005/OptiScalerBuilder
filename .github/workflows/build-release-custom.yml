@@ -313,47 +313,47 @@ jobs:
           Write-Host "Extraction completed!"
           Write-Host "Target: $env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler"
 
-    - name: Download Latest MFGUnlocker
-      id: mfgunlocker
-      shell: powershell
-      run: |
-        $release = Invoke-RestMethod "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/latest"
-        "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
-        Write-Host "MFGUnlocker version output set: $($release.tag_name)"
-        $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
-        $pluginPath = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins"
-
-        if (-not $asset) {
-          throw "No MFGUnlocker ZIP was found in the latest release."
-        }
-
-        $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
-
-        Write-Host "Downloading $($asset.name)"
-        Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
-
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
-        Write-Host "Extracting $($asset.name)"
-        Expand-Archive -Path $out -DestinationPath $pluginPath -Force
-
-        $dllFiles = @(
-          Get-ChildItem -Path $pluginPath -Filter "*.dll" -File -Recurse
-        )
-
-        if ($dllFiles.Count -eq 0) {
-          throw "No DLL files were found in the downloaded ZIP asset(s)."
-        }
-
-        foreach ($file in $dllFiles) {
-          $newName = [System.IO.Path]::GetFileName(
-            [System.IO.Path]::ChangeExtension($file.FullName, ".asi")
+      - name: Download Latest MFGUnlocker
+        id: mfgunlocker
+        shell: powershell
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/dashdogy/MFG-Unlocker/releases/latest"
+          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
+          Write-Host "MFGUnlocker version output set: $($release.tag_name)"
+          $asset = $release.assets | Where-Object { $_.name -match "\.zip$" } | Select-Object -First 1
+          $pluginPath = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins"
+      
+          if (-not $asset) {
+            throw "No MFGUnlocker ZIP was found in the latest release."
+          }
+      
+          $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
+      
+          Write-Host "Downloading $($asset.name)"
+          Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
+      
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
+          Write-Host "Extracting $($asset.name)"
+          Expand-Archive -Path $out -DestinationPath $pluginPath -Force
+      
+          $dllFiles = @(
+            Get-ChildItem -Path $pluginPath -Filter "*.dll" -File -Recurse
           )
-
-          Write-Host "Renaming: $($file.FullName) -> $newName"
-          Rename-Item -LiteralPath $file.FullName -NewName $newName -Force
-        }
-
-        Write-Host "MFGUnlocker download, extraction, and DLL-to-ASI renaming completed."
+      
+          if ($dllFiles.Count -eq 0) {
+            throw "No DLL files were found in the downloaded ZIP asset(s)."
+          }
+      
+          foreach ($file in $dllFiles) {
+            $newName = [System.IO.Path]::GetFileName(
+              [System.IO.Path]::ChangeExtension($file.FullName, ".asi")
+            )
+      
+            Write-Host "Renaming: $($file.FullName) -> $newName"
+            Rename-Item -LiteralPath $file.FullName -NewName $newName -Force
+          }
+      
+          Write-Host "MFGUnlocker download, extraction, and DLL-to-ASI renaming completed."
 
       # Pack the customized build output into a .7z archive
       - name: Compress the artifact
