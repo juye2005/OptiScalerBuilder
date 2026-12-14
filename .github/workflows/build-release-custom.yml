@@ -384,8 +384,8 @@ jobs:
           Expand-Archive -Path $out -DestinationPath $destDir -Force
           Copy-Item -Path "$pluginfolder\*"  -Destination $insidedestDir  -Recurse -Force
           # The txt files and plugins folder are not needed in the package
-          Get-ChildItem -Path $destDir -Filter "*.txt" -File -Recurse -Force | Remove-Item -Force
-          Remove-Item -Path $pluginfolder -Force -ErrorAction SilentlyContinue
+          Get-ChildItem -Path $destDir -Filter "*.txt" -File | Remove-Item -Force
+          Remove-Item -Path $pluginfolder -Recurse -Force
 
       # Pack the customized build output into a .7z archive
       - name: Compress the artifact
