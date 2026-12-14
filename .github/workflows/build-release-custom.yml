@@ -382,10 +382,10 @@ jobs:
           $insidedestDir ="$destDir\OptiScaler\plugins"
           $pluginfolder = "$env:GITHUB_WORKSPACE\x64\Release\a\plugins"
           Expand-Archive -Path $out -DestinationPath $destDir -Force
-
           Copy-Item -Path "$pluginfolder\*"  -Destination $insidedestDir  -Recurse -Force
-          # The txt file is not needed in the package
+          # The txt files and plugins folder are not needed in the package
           Get-ChildItem -Path $destDir -Filter "*.txt" -File -Recurse -Force | Remove-Item -Force
+          Remove-Item -Path $pluginfolder -Force -ErrorAction SilentlyContinue
 
       # Pack the customized build output into a .7z archive
       - name: Compress the artifact
