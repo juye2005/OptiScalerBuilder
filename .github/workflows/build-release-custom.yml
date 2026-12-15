@@ -355,38 +355,6 @@ jobs:
       
           Write-Host "MFGUnlocker download, extraction, and DLL-to-ASI renaming completed."
 
-      # Download the latest OpenSR release
-      - name: Download OpenSR
-        id: opensr
-        shell: powershell
-        run: |
-          $release = Invoke-RestMethod "https://api.github.com/repos/OpenNeuralRendering/OpenSR/releases/latest"
-          "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
-          Write-Host "OpenSR version output set: $($release.tag_name)"
-
-          $asset = $release.assets | Where-Object { $_.name -match '(?i)asi' -and $_.name -match '(?i)\.zip$' } | Select-Object -First 1
-          if (-not $asset) {
-            throw "No OpenSR-asi ZIP was found in the latest release."
-          }
-
-          $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
-
-          Write-Host "Downloading $($asset.name)"
-          Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
-
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
-          Write-Host "Extracting $($asset.name)"
-
-          # Extract the zip into the Collection folder
-          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a"
-          $insidedestDir ="$destDir\OptiScaler\plugins"
-          $pluginfolder = "$env:GITHUB_WORKSPACE\x64\Release\a\plugins"
-          Expand-Archive -Path $out -DestinationPath $destDir -Force
-          Copy-Item -Path "$pluginfolder\*"  -Destination $insidedestDir  -Recurse -Force
-          # The txt files and plugins folder are not needed in the package
-          Get-ChildItem -Path $destDir -Filter "*.txt" -File | Remove-Item -Force
-          Remove-Item -Path $pluginfolder -Recurse -Force
-
       # Pack the customized build output into a .7z archive
       - name: Compress the artifact
         shell: pwsh
@@ -420,7 +388,6 @@ jobs:
             | dlssg_to_fsr3 | ${{ steps.fetch_dlssg.outputs.version }} |
             | FakeMichau/dlssg-to-xefg | ${{ steps.dlssg-to-xefg.outputs.version }} |
             | dashdogy/MFG-Unlocker | ${{ steps.mfgunlocker.outputs.version }} |
-            | OpenNeuralRendering/OpenSR | ${{ steps.opensr.outputs.version }} |
             | zgauthier2000/fsr4-shader-performance-overrides | ${{ steps.cyboman.outputs.version }} for rx7000|
             | libxess_fg.dll | ${{ steps.libxess_fg.outputs.version }} |
 
