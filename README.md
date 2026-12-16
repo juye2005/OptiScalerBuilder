@@ -70,16 +70,16 @@ The workflow automatically downloads the latest supported versions, packages the
 <details>
 <summary><strong>View Sources</strong></summary>
 
-| Component                                       | Source                                                     |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| OptiScaler                                      | https://github.com/optiscaler/OptiScaler                   |
-| OptiPatcher                                     | https://github.com/optiscaler/OptiPatcher                  |
-| dlssg-to-fsr3                                   | https://github.com/Nukem9/dlssg-to-fsr3                    |
-| FakeMichau/dlssg-to-xefg                        | https://github.com/FakeMichau/dlssg-to-xefg                |
-| dashdogy/MFG-Unlocker                           | https://github.com/dashdogy/MFG-Unlocker                   |
-| zgauthier2000/fsr4-shader-performance-overrides | https://github.com/Nukem9/dlssg-to-fsr3                    |
-| AMD FSR™ SDK                                    | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |
-| Intel XeSS SDK                                  | https://github.com/intel/xess                              |
+| Component                         | Source                                                     |
+| --------------------------------- | ---------------------------------------------------------- |
+| OptiScaler                        | https://github.com/optiscaler/OptiScaler                   |
+| OptiPatcher                       | https://github.com/optiscaler/OptiPatcher                  |
+| dlssg-to-fsr3                     | https://github.com/Nukem9/dlssg-to-fsr3                    |
+| dlssg-to-xefg                     | https://github.com/FakeMichau/dlssg-to-xefg                |
+| MFG-Unlocker                      | https://github.com/dashdogy/MFG-Unlocker                   |
+| fsr4-shader-performance-overrides | https://github.com/Nukem9/dlssg-to-fsr3                    |
+| AMD FSR™ SDK                      | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |
+| Intel XeSS SDK                    | https://github.com/intel/xess                              |
 
 </details>
 
