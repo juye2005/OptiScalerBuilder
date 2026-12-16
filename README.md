@@ -2,9 +2,9 @@
 
 > Automated GitHub Actions builder for creating packaged OptiScaler builds from source with the latest supported helper components.
 
-[![Build OptiScaler](https://github.com/bygalacos/OptiScalerBuilder/actions/workflows/build-optiscaler.yml/badge.svg)](https://github.com/bygalacos/OptiScalerBuilder/actions/workflows/build-optiscaler.yml)
-[![Latest Release](https://img.shields.io/github/v/release/bygalacos/OptiScalerBuilder?include_prereleases)](https://github.com/bygalacos/OptiScalerBuilder/releases/latest)
-[![GitHub Downloads](https://img.shields.io/github/downloads/bygalacos/OptiScalerBuilder/total?cacheSeconds=3600)](https://github.com/bygalacos/OptiScalerBuilder/releases/latest)
+[![Build OptiScaler](https://github.com/juye2005/OptiScalerBuilder/actions/workflows/build-release-custom.yml/badge.svg)](https://github.com/juye2005/OptiScalerBuilder/actions/workflows/build-release-custom.yml)
+[![Latest Release](https://img.shields.io/github/v/release/juye2005/OptiScalerBuilder?include_prereleases)](https://github.com/juye2005/OptiScalerBuilder/releases/latest)
+[![GitHub Downloads](https://img.shields.io/github/downloads/juye2005/OptiScalerBuilder/total?cacheSeconds=3600)](https://github.com/juye2005/OptiScalerBuilder/releases/latest)
 
 Automatically builds and packages OptiScaler from source together with commonly used dependencies into a single portable release package.
 
@@ -12,7 +12,7 @@ Automatically builds and packages OptiScaler from source together with commonly 
 
 ## 🚀 Quick Start
 
-1. Go to the [Latest Release](https://github.com/bygalacos/OptiScalerBuilder/releases/latest) page.
+1. Go to the [Latest Release](https://github.com/juye2005/OptiScalerBuilder/releases/latest) page.
 2. Download the `.7z` package.
 3. Extract the archive.
 4. Use the packaged files as needed.
@@ -29,11 +29,12 @@ Automatically builds and packages OptiScaler from source together with commonly 
 This repository automatically:
 
 * Builds the latest version of OptiScaler directly from source
-* Downloads and integrates the latest release of fakenvapi
 * Downloads and integrates the latest release of OptiPatcher
-* Downloads and integrates the latest NVIDIA Streamline SDK runtime components
-* Downloads and integrates the latest DLSS Enabler package available in this repository
-* Downloads and integrates the latest dlssg-to-fsr3 package available in this repository
+* Downloads and integrates the latest dlssg-to-fsr3 package available in optiscaler repository
+* Downloads and integrates the latest FakeMichau/dlssg-to-xefg
+* Downloads and integrates the latest dashdogy/MFG-Unlocker
+* Downloads and integrates the latest zgauthier2000/fsr4-shader-performance-overrides for rx7000 version
+* Downloads and integrates the latest libxess_fg.dll package available in this repository
 * Creates a clean, portable package ready for use
 * Generates a GitHub Release containing the packaged build and component version information
 
@@ -51,11 +52,12 @@ Builds are generated automatically every 6 hours using GitHub Actions.
 Each release includes:
 
 * OptiScaler
-* fakenvapi
 * OptiPatcher
-* NVIDIA Streamline SDK
-* DLSS Enabler
 * dlssg-to-fsr3
+* FakeMichau/dlssg-to-xefg
+* dashdogy/MFG-Unlocker
+* zgauthier2000/fsr4-shader-performance-overrides for rx7000
+* libxess_fg.dll 1.3.4.95
 
 The workflow automatically downloads the latest supported versions, packages them together, and publishes the result as a GitHub Release.
 
@@ -68,16 +70,16 @@ The workflow automatically downloads the latest supported versions, packages the
 <details>
 <summary><strong>View Sources</strong></summary>
 
-| Component             | Source                                                     |
-| --------------------- | ---------------------------------------------------------- |
-| OptiScaler            | https://github.com/optiscaler/OptiScaler                   |
-| fakenvapi             | https://github.com/optiscaler/fakenvapi                    |
-| OptiPatcher           | https://github.com/optiscaler/OptiPatcher                  |
-| NVIDIA Streamline SDK | https://github.com/NVIDIA-RTX/Streamline                   |
-| DLSS Enabler          | https://github.com/artur-graniszewski/DLSS-Enabler         |
-| dlssg-to-fsr3         | https://github.com/Nukem9/dlssg-to-fsr3                    |
-| AMD FSR™ SDK          | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |
-| Intel XeSS SDK        | https://github.com/intel/xess                              |
+| Component                                               | Source                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| OptiScaler                                              | https://github.com/optiscaler/OptiScaler                   |
+| OptiPatcher                                             | https://github.com/optiscaler/OptiPatcher                  |
+| dlssg-to-fsr3                                           | https://github.com/Nukem9/dlssg-to-fsr3                    |
+| FakeMichau/dlssg-to-xefg                                | https://github.com/FakeMichau/dlssg-to-xefg                |
+| dashdogy/MFG-Unlocker                                   | https://github.com/dashdogy/MFG-Unlocker                   |
+| zgauthier2000/fsr4-shader-performance-overrides         | https://github.com/Nukem9/dlssg-to-fsr3                    |
+| AMD FSR™ SDK                                            | https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |
+| Intel XeSS SDK                                          | https://github.com/intel/xess                              |
 
 </details>
 
@@ -90,7 +92,7 @@ The workflow automatically downloads the latest supported versions, packages the
 
 All generated builds are available from the Releases page:
 
-https://github.com/bygalacos/OptiScalerBuilder/releases
+https://github.com/juye2005/OptiScalerBuilder/releases
 
 Each release contains:
 
