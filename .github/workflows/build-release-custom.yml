@@ -335,6 +335,8 @@ jobs:
           Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
           Write-Host "Extracting $($asset.name)"
           Expand-Archive -Path $out -DestinationPath $pluginPath -Force
+          # amd card not need this 
+          Remove-Item -Path "$pluginfolder\Only for games without DLSS" -Recurse -Force
       
           $dllFiles = @(
             Get-ChildItem -Path $pluginPath -Filter "*.dll" -File -Recurse
