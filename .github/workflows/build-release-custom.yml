@@ -279,6 +279,7 @@ jobs:
           $releases = $releases | Where-Object {
           $_.name -notmatch '^Timing kits'
           }
+          $release = $releases | Select-Object -First 1
           "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
           Write-Host "fsr-cyboman version output set: $($release.tag_name)"
 
