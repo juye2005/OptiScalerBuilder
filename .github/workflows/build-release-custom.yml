@@ -112,7 +112,8 @@ jobs:
         run: |
           # Ensure required output folders exist
           @(
-            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins"
+            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\plugins",
+            "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\cyboman\ffx"
           ) | ForEach-Object {
             if (Test-Path $_) {
               Write-Host "Folder already exists: $_"
@@ -270,19 +271,21 @@ jobs:
           Expand-Archive -Path $zipPath -DestinationPath "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler" -Force
 
       # Download the latest fsr4-shader-performance-overrides (rx7000 variant)
-      # and merge its "exact" folder contents into the package
-      - name: Download fsr-cyboman-rx7000
+      - name: Download cyboman
         id: cyboman
         shell: powershell
         run: |
-          $release = Invoke-RestMethod "https://api.github.com/repos/zgauthier2000/fsr4-shader-performance-overrides/releases/latest"
+          $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/zgauthier2000/fsr4-shader-performance-overrides/releases"
+          $releases = $releases | Where-Object {
+          $_.name -notmatch '^Timing kits'
+          }
           "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
           Write-Host "fsr-cyboman version output set: $($release.tag_name)"
 
-          # Match the rx7000 7z asset (case-insensitive)
-          $asset = $release.assets | Where-Object { $_.name -match '(?i)rx7000' -and $_.name -match '(?i)\.7z$' } | Select-Object -First 1
+          # Match the 7z asset (case-insensitive)
+          $asset = $release.assets | Where-Object { $_.name -match "\.7z$" } | Select-Object -First 1
           if (-not $asset) {
-            throw "No rx7000 7z was found in the latest release."
+            throw "No 7z was found in the latest release."
           }
 
           $out = "$env:GITHUB_WORKSPACE\$($asset.name)"
@@ -293,25 +296,17 @@ jobs:
           Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $out
           Write-Host "Extracting $($asset.name)"
 
-          # Extract only the "exact" subtree from the 7z archive
-          $sevenZip = "$env:ProgramFiles\7-Zip\7z.exe"
-          & $sevenZip x $out "exact/*" "-o$env:GITHUB_WORKSPACE" -y
-          if ($LASTEXITCODE -ne 0) {
-            throw "7-Zip extraction failed!"
-          }
+          $extractDir = Join-Path $env:RUNNER_TEMP "fsr4-extracted"
+          New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
+          7z x $out "-o$extractDir" -y
 
-          # Locate the extracted "exact" directory
-          $exactDir = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Directory -Filter "exact" -Recurse |
-            Select-Object -First 1
-          if ($null -eq $exactDir) {
-            throw "Cannot find exact directory in archive!"
-          }
+          $destDir = "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\custom\cyboman\ffx"
+          Copy-Item -Path "$extractDir\amd_fidelityfx_upscaler_dx12.dll" -Destination $destDir -Recurse -Force
+          Copy-Item -Path "$extractDir\amd_fidelityfx_upscaler_dx12_exact.dll" -Destination $destDir -Recurse -Force
+          Copy-Item -Path "$extractDir\amd_fidelityfx_upscaler_dx12_exact_rx7000.dll" -Destination $destDir -Recurse -Force
 
-          # Merge its contents into the package
-          Copy-Item -Path "$($exactDir.FullName)\*" -Destination "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler" -Recurse -Force
-
-          Write-Host "Extraction completed!"
-          Write-Host "Target: $env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler"
+          Write-Host "copy completed!"
+          Write-Host "Target: $destDir"
 
       - name: Download Latest MFGUnlocker
         id: mfgunlocker
