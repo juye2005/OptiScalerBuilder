@@ -277,7 +277,7 @@ jobs:
         run: |
           $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/zgauthier2000/fsr4-shader-performance-overrides/releases"
           $releases = $releases | Where-Object {
-          $_.name -notmatch '^Timing kits'
+              $_.name -notmatch 'Timing kits|linux'
           }
           $release = $releases | Select-Object -First 1
           "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
