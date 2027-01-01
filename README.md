@@ -30,6 +30,7 @@ This repository automatically:
 
 * Builds the latest version of OptiScaler directly from source
 * Downloads and integrates the latest release of OptiPatcher
+* Downloads and integrates the latest NVIDIA Streamline SDK runtime components
 * Downloads and integrates the latest dlssg-to-fsr3 package available in optiscaler repository
 * Downloads and integrates the latest FakeMichau/dlssg-to-xefg
 * Downloads and integrates the latest dashdogy/MFG-Unlocker
@@ -53,6 +54,7 @@ Each release includes:
 
 * OptiScaler
 * OptiPatcher
+* NVIDIA Streamline SDK
 * dlssg-to-fsr3
 * FakeMichau/dlssg-to-xefg
 * dashdogy/MFG-Unlocker
@@ -74,6 +76,7 @@ The workflow automatically downloads the latest supported versions, packages the
 | --------------------------------- | ---------------------------------------------------------- |
 | OptiScaler                        | https://github.com/optiscaler/OptiScaler                   |
 | OptiPatcher                       | https://github.com/optiscaler/OptiPatcher                  |
+| NVIDIA Streamline SDK             | https://github.com/NVIDIA-RTX/Streamline                   |
 | dlssg-to-fsr3                     | https://github.com/Nukem9/dlssg-to-fsr3                    |
 | dlssg-to-xefg                     | https://github.com/FakeMichau/dlssg-to-xefg                |
 | MFG-Unlocker                      | https://github.com/dashdogy/MFG-Unlocker                   |
