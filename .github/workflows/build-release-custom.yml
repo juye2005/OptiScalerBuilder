@@ -432,7 +432,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: ${{ steps.get_version.outputs.filename }}
-          path: $env:GITHUB_WORKSPACE\${{ steps.get_version.outputs.filename }}.7z
+          path: ${{ github.workspace }}${{ steps.get_version.outputs.filename }}.7z
           archive: false
           compression-level: 0
           if-no-files-found: error
@@ -460,7 +460,7 @@ jobs:
             Build Package:
             `${{ steps.get_version.outputs.filename }}.7z`
           files: |
-            $env:GITHUB_WORKSPACE\${{ steps.get_version.outputs.filename }}.7z
+            ${{ github.workspace }}\${{ steps.get_version.outputs.filename }}.7z
           prerelease: false
           make_latest: true
           overwrite_files: true
