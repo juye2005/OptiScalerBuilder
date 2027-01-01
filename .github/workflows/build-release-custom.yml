@@ -186,41 +186,41 @@ jobs:
           "version=$($release.tag_name)" >> $env:GITHUB_OUTPUT
           Write-Host "NVIDIA Streamline SDK version output set: $($release.tag_name)"
           $asset = $release.assets | Where-Object { $_.name -match "^streamline-sdk-v[0-9.]+\.zip$" } | Select-Object -First 1
-	  
+
           if (-not $asset) {
             throw "No streamline-sdk zip asset found in latest release."
           }
-	  
+
           $url = $asset.browser_download_url
-          $out = "${{ github.workspace }}\streamline-sdk.zip"
-	  
+          $out = "$env:GITHUB_WORKSPACE\streamline-sdk.zip"
+
           Write-Host "Downloading $($asset.name)"
           Write-Host "Size: $([math]::Round($asset.size / 1MB, 2)) MB"
-	  
+
           $request = [System.Net.HttpWebRequest]::Create($url)
           $response = $request.GetResponse()
           $totalBytes = $response.ContentLength
-	  
+
           $stream = $response.GetResponseStream()
           $file = [System.IO.File]::Create($out)
-	  
+
           $buffer = New-Object byte[] 1048576
           $totalRead = 0
           $lastPrint = Get-Date
           $startTime = Get-Date
-	  
+
           try {
             while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
               $file.Write($buffer, 0, $read)
               $totalRead += $read
-	  
+
               $now = Get-Date
               if (($now - $lastPrint).TotalSeconds -ge 2) {
                 $downloadedMb = [math]::Round($totalRead / 1MB, 2)
                 $totalMb = [math]::Round($totalBytes / 1MB, 2)
                 $percent = [math]::Round(($totalRead / $totalBytes) * 100, 2)
                 $speed = [math]::Round(($totalRead / 1MB) / (($now - $startTime).TotalSeconds), 2)
-	  
+
                 Write-Host "$downloadedMb MB / $totalMb MB ($percent%) - $speed MB/s"
                 $lastPrint = $now
               }
@@ -231,17 +231,17 @@ jobs:
             $stream.Close()
             $response.Close()
           }
-	  
+
           Write-Host "Download completed: $([math]::Round($totalRead / 1MB, 2)) MB"
-	  
+
           Write-Host "Extracting Streamline SDK..."
-          Expand-Archive "${{ github.workspace }}\streamline-sdk.zip" -DestinationPath "${{ github.workspace }}\streamline-sdk" -Force
+          Expand-Archive "$env:GITHUB_WORKSPACE\streamline-sdk.zip" -DestinationPath "$env:GITHUB_WORKSPACE\streamline-sdk" -Force
           Write-Host "Extraction completed."
-	  
-          Get-ChildItem "${{ github.workspace }}\streamline-sdk\bin\x64" -File -Filter "*.dll" |
+
+          Get-ChildItem "$env:GITHUB_WORKSPACE\streamline-sdk\bin\x64" -File -Filter "*.dll" |
           ForEach-Object {
             Write-Host "Copying $($_.Name)"
-            Copy-Item $_.FullName "${{ github.workspace }}\x64\Release\a\OptiScaler\streamline" -Force
+            Copy-Item $_.FullName "$env:GITHUB_WORKSPACE\x64\Release\a\OptiScaler\streamline" -Force
           }
 
       # Download the latest dlssg-to-fsr3 release zip and bundle its DLL into the package
@@ -432,7 +432,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: ${{ steps.get_version.outputs.filename }}
-          path: ${{ github.workspace }}\${{ steps.get_version.outputs.filename }}.7z
+          path: $env:GITHUB_WORKSPACE\${{ steps.get_version.outputs.filename }}.7z
           archive: false
           compression-level: 0
           if-no-files-found: error
@@ -460,7 +460,7 @@ jobs:
             Build Package:
             `${{ steps.get_version.outputs.filename }}.7z`
           files: |
-            ${{ github.workspace }}\${{ steps.get_version.outputs.filename }}.7z
+            $env:GITHUB_WORKSPACE\${{ steps.get_version.outputs.filename }}.7z
           prerelease: false
           make_latest: true
           overwrite_files: true
